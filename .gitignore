@@ -1,0 +1,9 @@
+# Python build-tooling caches (build/*.py are committed; their caches are not)
+__pycache__/
+*.py[cod]
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~

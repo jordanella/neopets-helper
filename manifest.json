@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-06-16T08:49:56Z",
+  "framework": {
+    "version": "1.0.0",
+    "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/nph-neopets-helper.user.js",
+    "versions": [
+      {
+        "version": "1.0.0",
+        "date": "2026-06-16",
+        "changes": [
+          "First public release"
+        ]
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "nph-repo",
+      "name": "Neopets Helper \u2014 Repository Updater",
+      "description": "Adds a Repository tab to Settings \u2192 Modules where you can browse, install, and update Neopets Helper modules \u2014 and get a heads-up when an update is available.",
+      "tags": [
+        "repo"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/nph-repo.user.js",
+      "latestVersion": "1.0.0",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-06-16",
+          "changes": [
+            "Initial public release: fetches the official manifest, surfaces module updates with a changelog + required-deps view, and adds a Repository settings tab"
+          ],
+          "requires": {
+            "lib": ">=1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apple-bobbing-links",
+      "name": "Neopets Helper \u2014 Apple Bobbing Quick Links",
+      "description": "Adds SDB Imposter Apple search and Quick Stock buttons on the Apple Bobbing page",
+      "tags": [
+        "helper",
+        "dailies"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-apple-bobbing.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "daily-puzzle",
+      "name": "Neopets Helper \u2014 Daily Puzzle Helper",
+      "description": "Fetches today's Daily Puzzle answer from JellyNeo and shows it on the page",
+      "tags": [
+        "helper",
+        "solver"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-daily-puzzle.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "fishing",
+      "name": "Neopets Helper \u2014 Fishing Vortex Helper",
+      "description": "Opens fishing results in a floating window instead of navigating away",
+      "tags": [
+        "helper"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-fishing.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "gallery-sort",
+      "name": "Neopets Helper \u2014 Gallery Sort",
+      "description": "Drag-and-drop reordering for gallery items on the rank page with multi-select and swap mode",
+      "tags": [
+        "helper",
+        "gallery"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-gallery-sort.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "items",
+      "name": "Neopets Helper \u2014 Items + Annotations",
+      "description": "Shows each item's price, rarity, and how many you have in your Safety Deposit Box right on the item image, anywhere on Neopets \u2014 and supplies prices to other helpers. Two modules: Items (looks up & caches prices) and Annotations (draws the badges).",
+      "tags": [
+        "core",
+        "price",
+        "data"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-items.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "kadoatery-helper",
+      "name": "Neopets Helper \u2014 Kadoatery Helper",
+      "description": "Shows prices and one-click Shop Wizard links for the items Kadoaties are asking for",
+      "tags": [
+        "helper",
+        "price"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-kadoatery-helper.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "negg-cave",
+      "name": "Neopets Helper \u2014 Mysterious Negg Cave Solver",
+      "description": "Automatically solves the Mysterious Negg Cave 3x3 puzzle",
+      "tags": [
+        "helper",
+        "game",
+        "solver"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-negg-cave.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "neoboard-settings",
+      "name": "Neopets Helper \u2014 Neoboard Settings Enhancements",
+      "description": "Streamlines Neoboard Settings with inline avatar picker (search, filter, sort), newest avatar display, and switchable post presets",
+      "tags": [
+        "enhancements",
+        "avatars"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-neoboard-settings.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "pet-birthday",
+      "name": "Neopets Helper \u2014 Pet Birthday on Quick Ref",
+      "description": "Calculates and displays each pet's birthday from their age on the Quick Reference page, caches exact birthdays from pet lookup pages",
+      "tags": [
+        "enhancements",
+        "pets"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-pet-birthday.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "pet-switcher",
+      "name": "Neopets Helper \u2014 Pet Switcher",
+      "description": "Shows pet avatars on daily activity pages to quickly switch the active pet",
+      "tags": [
+        "helper"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-pet-switcher.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "questlog-links",
+      "name": "Neopets Helper \u2014 Quest Log Quick Links",
+      "description": "Adds quick navigation links to quest log tasks based on quest type",
+      "tags": [
+        "quest",
+        "helper",
+        "navigation"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-questlog-links.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "quickstock-helper",
+      "name": "Neopets Helper \u2014 Quick Stock Helper",
+      "description": "Adds compact rows and inline item badges (price, rarity, sale status, SDB count) on Quick Stock",
+      "tags": [
+        "helper",
+        "price"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-quickstock-helper.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "sdb-tracker",
+      "name": "Neopets Helper \u2014 Safety Deposit Box",
+      "description": "Keeps track of what's in your Safety Deposit Box and adds a searchable browse panel (Alt+B) so you can find items fast and send them to your inventory, gallery, shop, trades, auctions, or a friend \u2014 without paging through the SDB.",
+      "tags": [
+        "sdb",
+        "inventory",
+        "tracker",
+        "browse",
+        "price"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-sdb.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "stamp-album",
+      "name": "Neopets Helper \u2014 Stamp Album",
+      "description": "Enhances stamp album navigation with grouped buttons and grayscale placeholders for missing stamps. Install the optional \"Neopets Helper \u2014 Stamp Album Placeholders Updater\" userscript to unlock a \"Check JellyNeo for Updates\" button that fills placeholders for newly-released stamps with no script update.",
+      "tags": [
+        "stamps",
+        "album",
+        "collection",
+        "navigation",
+        "jellyneo"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-stamp-album.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    },
+    {
+      "id": "training-status",
+      "name": "Neopets Helper \u2014 Training Status",
+      "description": "Visual progress bars for training stats on all training school status pages",
+      "tags": [
+        "helper",
+        "training"
+      ],
+      "downloadUrl": "https://raw.githubusercontent.com/jordanella/neopets-helper/main/modules/nph-training-status.user.js",
+      "latestVersion": "1.0.0",
+      "versions": []
+    }
+  ]
+}

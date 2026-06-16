@@ -1,0 +1,3 @@
+# Canonical LF for all text — userscripts are served verbatim via raw URLs and
+# the build scripts emit LF, so keep repo + working tree consistent (no CRLF).
+* text=auto eol=lf
