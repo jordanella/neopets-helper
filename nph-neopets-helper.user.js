@@ -114,7 +114,7 @@
   window.NPH = NPH;
 
   // ─── Version ────────────────────────────────────────────────────────────
-  NPH.version = '2.6.0';
+  NPH.version = '1.1.0'; // kept in sync with the bundle VERSION by the build (see bundle-framework.py)
 
   // ─── Error Log ──────────────────────────────────────────────────────────
   // Captured errors from module init/destroy and ready callbacks.
@@ -1773,28 +1773,25 @@
       saveSettings(currentSettings);
     },
 
-    // Forget the remembered list of installed modules — every persisted
-    // `nph:module:*` manifest EXCEPT those that registered this page load (still
-    // in activeModules), which are kept so the current session isn't disrupted.
-    // Settings are left untouched (module enable-state + per-module config live
-    // under nph:settings), so a re-registering module keeps its configuration.
+    // Forget the remembered list of installed modules — wipes EVERY persisted
+    // `nph:module:*` manifest, including modules loaded on this page (no
+    // skipping). Settings are left untouched (module enable-state + per-module
+    // config live under nph:settings), so a re-registering module keeps its
+    // configuration. Use case: a true clean slate for users migrating off beta
+    // or who uninstalled a bunch of scripts — every stale manifest vanishes and
+    // genuinely-installed modules re-register on the next load (reload to
+    // finish). Returns { removed }.
     clearModuleHistory() {
-      var keep = {};
-      activeModules.forEach(function (_rec, id) { keep[id] = true; });
       var manifestKeys = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (k && k.indexOf(MODULE_PREFIX) === 0) manifestKeys.push(k);
       }
-      var removed = 0;
       for (var j = 0; j < manifestKeys.length; j++) {
-        var id = manifestKeys[j].slice(MODULE_PREFIX.length);
-        if (keep[id]) continue; // keep modules loaded on THIS page
         localStorage.removeItem(manifestKeys[j]);
-        knownModules.delete(id);
-        removed++;
       }
-      return { removed: removed, kept: Object.keys(keep).length };
+      knownModules.clear();
+      return { removed: manifestKeys.length };
     },
 
     requestRenderSettings() {
@@ -10486,10 +10483,10 @@
     var clearModHistBtn = panel.querySelector('[data-action="clear-module-history"]');
     if (clearModHistBtn) {
       clearModHistBtn.addEventListener('click', function () {
-        if (!confirm('Forget the remembered list of installed modules?\n\nModules currently loaded on this page are kept. Any others — removed/old scripts, or modules that only run on other pages — are forgotten, and reappear automatically when you next visit a page where they run.\n\nYour settings and module configuration are NOT touched.')) return;
+        if (!confirm('Forget the remembered list of installed modules?\n\nThis wipes the ENTIRE remembered list (including modules loaded right now). Genuinely-installed modules re-register automatically as you browse — reload the page after to rebuild the list cleanly.\n\nYour settings and module configuration are NOT touched.')) return;
         var res = core.clearModuleHistory();
         core.requestRenderSettings();
-        NPH.ui.showToast('Forgot ' + res.removed + ' module(s); kept ' + res.kept + ' loaded here.');
+        NPH.ui.showToast('Forgot ' + res.removed + ' module(s). Reload to finish.');
       });
     }
 

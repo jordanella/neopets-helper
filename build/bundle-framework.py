@@ -163,6 +163,19 @@ def build() -> None:
         if not path.exists():
             raise SystemExit(f"missing source: {path}")
         body = strip_header(path.read_text(encoding="utf-8"), name).rstrip() + "\n"
+        # Single source of truth for the framework version: inject VERSION into
+        # the runtime `NPH.version` assignment so the bundle header and the
+        # constant code reads can never drift apart (they did once — left at an
+        # old value while the header moved, breaking update checks).
+        if Path(name).name == "nph-core.user.js":
+            body, n = re.subn(
+                r"NPH\.version\s*=\s*'[^']*';",
+                f"NPH.version = '{VERSION}';",
+                body,
+                count=1,
+            )
+            if n != 1:
+                raise SystemExit("nph-core.user.js: NPH.version assignment not found for injection")
         if Path(name).name in DOM_READY_SOURCES:
             body = gate_on_dom_ready(body)
         # Banner uses the relative path so reviewers can trace each bundle
