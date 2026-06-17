@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Neopets Helper — Pet Birthday on Quick Ref
 // @namespace    neopets-helper
-// @version      1.0.0
+// @version      1.1.0
 // @description  Calculates and displays each pet's birthday from their age on the Quick Reference page, caches exact birthdays from pet lookup pages
 // @author       heir_of_coltzan
 // @homepageURL  https://github.com/jordanella/neopets-helper
@@ -33,12 +33,16 @@
       id: 'pet-birthday',
       name: 'Pet Birthday on Quick Ref',
       description: 'Calculates and displays each pet\'s birthday from their age on the Quick Reference page',
-      version: '1.0.0',
+      version: '1.1.0',
     author: 'jordanella',
       category: 'enhancements',
       tags: ['enhancements', 'pets'],
       defaultEnabled: true,
       keys: ['nph:pet-birthday-cache'],
+      data: [
+        { key: 'nph:pet-birthday-cache', label: 'Pet Birthday Cache', type: 'cache',
+          description: 'Cached exact/estimated pet birthdays, keyed by pet name (lowercased)' },
+      ],
       requires: { lib: '>=1.0.0' },
     });
     if (!NPH.isModuleEnabled('pet-birthday')) return;

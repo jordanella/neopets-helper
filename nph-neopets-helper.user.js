@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Neopets Helper
 // @namespace    neopets-helper
-// @version      1.0.0
+// @version      1.1.0
 // @changelog    1.0.0 (2026-06-16) — First public release.
 // @description  Bundled framework: core, UI toolkit, notifications, activity registry, activity detectors, and game-scores ingest. Required by all NPH modules.
 // @author       jordanella (https://github.com/jordanella)
@@ -1771,6 +1771,30 @@
         delete currentSettings.moduleSettings[id];
       }
       saveSettings(currentSettings);
+    },
+
+    // Forget the remembered list of installed modules — every persisted
+    // `nph:module:*` manifest EXCEPT those that registered this page load (still
+    // in activeModules), which are kept so the current session isn't disrupted.
+    // Settings are left untouched (module enable-state + per-module config live
+    // under nph:settings), so a re-registering module keeps its configuration.
+    clearModuleHistory() {
+      var keep = {};
+      activeModules.forEach(function (_rec, id) { keep[id] = true; });
+      var manifestKeys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(MODULE_PREFIX) === 0) manifestKeys.push(k);
+      }
+      var removed = 0;
+      for (var j = 0; j < manifestKeys.length; j++) {
+        var id = manifestKeys[j].slice(MODULE_PREFIX.length);
+        if (keep[id]) continue; // keep modules loaded on THIS page
+        localStorage.removeItem(manifestKeys[j]);
+        knownModules.delete(id);
+        removed++;
+      }
+      return { removed: removed, kept: Object.keys(keep).length };
     },
 
     requestRenderSettings() {
@@ -8974,6 +8998,7 @@
         + '<button class="nph-ui-btn" data-action="export-all-data" title="Export all nph:* Local Storage only">Export Local Storage</button>'
         + '<button class="nph-ui-btn" data-action="export-all-idb" title="Export all registered Database Records (IndexedDB stores) only">Export Database Records</button>'
         + '<button class="nph-ui-btn" data-action="import-bundle" title="Import a previously exported bundle (with preview)">Import…</button>'
+        + '<button class="nph-ui-btn" data-action="clear-module-history" title="Forget the remembered list of installed modules (keeps your settings; currently-loaded modules stay).">Forget installed modules</button>'
         + '<button class="nph-ui-btn nph-ui-btn-danger" data-action="clear-all-caches" title="Clear declared cache keys">Clear caches</button>'
         + '<button class="nph-ui-btn nph-ui-btn-danger" data-action="factory-reset" title="Wipe ALL NPH data (backup exported first)">Factory reset</button>'
         + '<input type="file" accept="application/json,.json" data-import-file style="display:none">'
@@ -10458,6 +10483,16 @@
     }
 
     // Clear all caches (kept — declared cache keys across manifests)
+    var clearModHistBtn = panel.querySelector('[data-action="clear-module-history"]');
+    if (clearModHistBtn) {
+      clearModHistBtn.addEventListener('click', function () {
+        if (!confirm('Forget the remembered list of installed modules?\n\nModules currently loaded on this page are kept. Any others — removed/old scripts, or modules that only run on other pages — are forgotten, and reappear automatically when you next visit a page where they run.\n\nYour settings and module configuration are NOT touched.')) return;
+        var res = core.clearModuleHistory();
+        core.requestRenderSettings();
+        NPH.ui.showToast('Forgot ' + res.removed + ' module(s); kept ' + res.kept + ' loaded here.');
+      });
+    }
+
     var clearCachesBtn = panel.querySelector('[data-action="clear-all-caches"]');
     if (clearCachesBtn) {
       clearCachesBtn.addEventListener('click', function () {
@@ -12273,7 +12308,7 @@
         if (ms > 60 * 60 * 1000) badgeClass = 'cd-far';
         else if (ms > 15 * 60 * 1000) badgeClass = 'cd-mid';
         else badgeClass = 'cd-soon';
-        return '<a class="nph-link" href="' + item.url + '" data-open-mode="' + _attr(item.openMode || 'tab') + '" title="' + item.label + '">'
+        return '<a class="nph-link" href="' + _attr(item.url) + '" data-open-mode="' + _attr(item.openMode || 'tab') + '" data-title="' + _attr(item.label) + '" title="' + _attr(item.label) + '">'
           + '<span class="nph-ui-dot nph-ui-dot-' + status + '"></span>'
           + '<span class="nph-link-label">' + item.label + '</span>'
           + (badge ? '<span class="nph-ui-text-xs ' + NPH.ui.countTextClass(badgeClass) + '">' + badge + '</span>' : '')
@@ -12298,7 +12333,7 @@
     var fetchAttr = item.fetchOnClick
       ? ' data-fetch-url="' + item.fetchOnClick.url + '" data-fetch-key="' + tk + '" data-fetch-label="' + item.label + '" data-fetch-max="' + (item.fetchOnClick.maxCount || 20) + '"'
       : '';
-    return '<a class="nph-link" href="' + item.url + '" data-open-mode="' + _attr(item.openMode || 'tab') + '" title="' + item.label + '"' + markAttr + fetchAttr + '>'
+    return '<a class="nph-link" href="' + _attr(item.url) + '" data-open-mode="' + _attr(item.openMode || 'tab') + '" data-title="' + _attr(item.label) + '" title="' + _attr(item.label) + '"' + markAttr + fetchAttr + '>'
       + '<span class="nph-ui-dot nph-ui-dot-' + status + '"></span>'
       + '<span class="nph-link-label">' + item.label + '</span>'
       + (badge ? '<span class="nph-ui-text-xs ' + NPH.ui.countTextClass(badgeClass) + '">' + badge + '</span>' : '')
@@ -12334,7 +12369,7 @@
     return '<div class="nph-bar-item nph-bar-loose" data-loose-item="' + _attr(item.key || item.label) + '">'
       + '<span class="nph-bar-trigger" data-loose-url="' + _attr(item.url || '') + '"'
       + ' data-open-mode="' + _attr(item.openMode || 'tab') + '"' + markAttr + fetchAttr
-      + ' title="' + _attr(item.label) + '">'
+      + ' data-title="' + _attr(item.label) + '" title="' + _attr(item.label) + '">'
       + '<span class="nph-summary-dot ' + dotClass + '"></span>'
       + _esc(item.label)
       + '</span>'
@@ -12807,7 +12842,7 @@
           // Close any open dropup so a window/newtab open doesn't leave it up.
           barEl.querySelectorAll('.nph-dropup.visible').forEach(function (d) { d.classList.remove('visible'); });
           var url = el.getAttribute('data-loose-url') || el.getAttribute('href') || '';
-          openItemUrl(url, el.getAttribute('data-open-mode') || 'tab', el.getAttribute('title') || '');
+          openItemUrl(url, el.getAttribute('data-open-mode') || 'tab', el.getAttribute('data-title') || el.getAttribute('title') || '');
         });
 
         // Delegated context menu for bar items (Wave 26) — dropup a.nph-link rows
@@ -12818,7 +12853,7 @@
           e.preventDefault();
           e.stopPropagation();
           var url = el.getAttribute('data-loose-url') || el.getAttribute('href') || '';
-          _showBarItemContextMenu(e, url, el.getAttribute('data-open-mode') || 'tab', el.getAttribute('title') || '');
+          _showBarItemContextMenu(e, url, el.getAttribute('data-open-mode') || 'tab', el.getAttribute('data-title') || el.getAttribute('title') || '');
         });
 
         // Empty-bar-space context menu (Wave 26). Bound on barEl; fires only when
@@ -12966,6 +13001,9 @@
         for (var li = 0; li < looseItems.length; li++) {
           var litem = looseItems[li];
           if (!NPH.activities.isItemVisible(litem)) continue;
+          // Loose (direct-on-bar) items honor hide-when-done/cooldown too — the
+          // synthetic loose bucket has no section object, so pass null.
+          if (NPH.activities.shouldHideCompleted(litem, null, trackedKeys)) continue;
           html += renderLooseButtonHTML(litem, trackedKeys);
           hasSections = true;
         }
@@ -14362,40 +14400,40 @@
 
   var ACTIVITIES = [
     // ── Dailies ──
-    { key: 'tombola', label: 'Tombola', url: '/island/tombola.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 10 }], openMode: 'window-bare' },
-    { key: 'fruit-machine', label: 'Fruit Machine', url: '/desert/fruit/index.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 20 }], openMode: 'window-bare' },
-    { key: 'forgotten-shore', label: 'Forgotten Shore', url: '/pirates/forgottenshore.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 30 }], openMode: 'window-bare' },
-    { key: 'deserted-tomb', label: 'Deserted Tomb', url: '/worlds/geraptiku/tomb.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 40 }], openMode: 'window-bare' },
+    { key: 'tombola', label: 'Tombola', url: '/island/tombola.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 10 }] },
+    { key: 'fruit-machine', label: 'Fruit Machine', url: '/desert/fruit/index.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 20 }] },
+    { key: 'forgotten-shore', label: 'Forgotten Shore', url: '/pirates/forgottenshore.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 30 }] },
+    { key: 'deserted-tomb', label: 'Deserted Tomb', url: '/worlds/geraptiku/tomb.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 40 }] },
     { key: 'cheeseroller', label: 'Cheeseroller', url: '/medieval/cheeseroller.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 50 }] },
     { key: 'pick-your-own', label: 'Pick Your Own', url: '/medieval/pickyourown_index.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 60 }] },
-    { key: 'wise-king', label: 'Wise Old King', url: '/medieval/wiseking.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 70 }], openMode: 'window-bare' },
-    { key: 'grumpy-king', label: 'Grumpy Old King', url: '/medieval/grumpyking.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 80 }], openMode: 'window-bare' },
-    { key: 'guess-marrow', label: 'Guess the Marrow', url: '/medieval/guessmarrow.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 90 }], openMode: 'window-bare' },
+    { key: 'wise-king', label: 'Wise Old King', url: '/medieval/wiseking.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 70 }] },
+    { key: 'grumpy-king', label: 'Grumpy Old King', url: '/medieval/grumpyking.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 80 }] },
+    { key: 'guess-marrow', label: 'Guess the Marrow', url: '/medieval/guessmarrow.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 90 }] },
     { key: 'neopian-lottery', label: 'Neopian Lottery', url: '/games/lottery.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 100 }], hideWhenDone: true },
     { key: 'haunted-woods-hunt', label: 'Haunted Woods Hunt', url: '/halloween/haunted_woods_hunt.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 110 }] },
     { key: 'apple-bobbing', label: 'Apple Bobbing', url: '/halloween/applebobbing.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 120 }] },
     { key: 'coconut-shy', label: 'Coconut Shy', url: '/halloween/process_cocoshy.phtml?coconut=1', category: 'activity', tags: [{ tag: 'dailies', order: 130 }], hideWhenDone: true, fetchOnClick: { url: '/halloween/process_cocoshy.phtml?coconut=1', maxCount: 20 } },
     { key: 'kiko-pop', label: 'Kiko Pop', url: '/worlds/kiko/kpop/', category: 'activity', tags: [{ tag: 'dailies', order: 140 }] },
-    { key: 'meteor', label: 'Meteor', url: '/moon/meteor.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 150 }], openMode: 'window-bare' },
+    { key: 'meteor', label: 'Meteor', url: '/moon/meteor.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 150 }] },
     { key: 'dark-cave', label: 'Dark Cave', url: '/magma/darkcave.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 160 }] },
     { key: 'faerie-caverns', label: 'Faerie Caverns', url: '/faerieland/caverns/index.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 170 }] },
     { key: 'negg-cave', label: 'Mysterious Negg Cave', url: '/shenkuu/neggcave/', category: 'activity', tags: [{ tag: 'dailies', order: 180 }] },
     { key: 'faerie-crossword', label: 'Faerie Crossword', url: '/games/crossword/index.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 190 }] },
-    { key: 'lunar-temple', label: 'Lunar Temple', url: '/shenkuu/lunar/', category: 'activity', tags: [{ tag: 'dailies', order: 200 }], openMode: 'window-bare' },
+    { key: 'lunar-temple', label: 'Lunar Temple', url: '/shenkuu/lunar/', category: 'activity', tags: [{ tag: 'dailies', order: 200 }] },
     { key: 'stock-buy', label: 'Stock Market', url: '/stockmarket.phtml?type=list', category: 'activity', tags: [{ tag: 'dailies', order: 210 }] },
     { key: 'food-club', label: 'Food Club', url: '/pirates/foodclub.phtml?type=bet', category: 'activity', tags: [{ tag: 'dailies', order: 220 }] },
-    { key: 'haiku-generator', label: 'Haiku Generator', url: '/island/haiku/haiku.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 230 }], openMode: 'window-bare' },
-    { key: 'island-mystic', label: 'Island Mystic', url: '/island/mystichut.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 240 }], openMode: 'window-bare' },
+    { key: 'haiku-generator', label: 'Haiku Generator', url: '/island/haiku/haiku.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 230 }] },
+    { key: 'island-mystic', label: 'Island Mystic', url: '/island/mystichut.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 240 }] },
     { key: 'tyrannian-tickets', label: 'Tyrannian Tickets', url: '/prehistoric/ticketbooth.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 250 }], hideWhenDone: true },
     // Cork Gun Gallery + Bagatelle stay in the catalog but are off the bar (no quick link).
     { key: 'cork-gun', label: 'Cork Gun Gallery', url: '/halloween/process_corkgun.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 260 }], hideWhenDone: true, fetchOnClick: { url: '/halloween/process_corkgun.phtml', maxCount: 20 } },
     { key: 'bagatelle', label: 'Bagatelle', url: '/halloween/process_bagatelle.phtml', category: 'activity', tags: [{ tag: 'dailies', order: 270 }], hideWhenDone: true, fetchOnClick: { url: '/halloween/process_bagatelle.phtml', maxCount: 20 } },
     // ── Timed ──
     { key: 'deadly-dice', label: 'Deadly Dice', url: '/worlds/deadlydice.phtml', category: 'activity', tags: [{ tag: 'timed', order: 10 }], timeWindows: [{ start: '00:00', end: '01:00' }] },
-    { key: 'healing-springs', label: 'Healing Springs', url: '/faerieland/springs.phtml', category: 'activity', tags: [{ tag: 'timed', order: 20 }], openMode: 'window-bare' },
+    { key: 'healing-springs', label: 'Healing Springs', url: '/faerieland/springs.phtml', category: 'activity', tags: [{ tag: 'timed', order: 20 }] },
     { key: 'coltzans-shrine', label: 'Coltzan\'s Shrine', url: '/desert/shrine.phtml', category: 'activity', tags: [{ tag: 'timed', order: 30 }] },
     { key: 'grave-danger', label: 'Grave Danger', url: '/halloween/gravedanger/', category: 'activity', tags: [{ tag: 'timed', order: 40 }] },
-    { key: 'snowager', label: 'Snowager', url: '/winter/snowager.phtml', category: 'activity', tags: [{ tag: 'timed', order: 50 }], timeWindows: [{ start: '06:00', end: '07:00' }, { start: '14:00', end: '15:00' }, { start: '22:00', end: '23:00' }], openMode: 'window-bare' },
+    { key: 'snowager', label: 'Snowager', url: '/winter/snowager.phtml', category: 'activity', tags: [{ tag: 'timed', order: 50 }], timeWindows: [{ start: '06:00', end: '07:00' }, { start: '14:00', end: '15:00' }, { start: '22:00', end: '23:00' }] },
     { key: 'turmaculus', label: 'Turmaculus', url: '/medieval/turmaculus.phtml', category: 'activity', tags: [{ tag: 'timed', order: 60 }] },
     { key: 'symol-hole', label: 'Symol Hole', url: '/medieval/symolhole.phtml', category: 'activity', tags: [{ tag: 'timed', order: 70 }] },
     { key: 'fishing-vortex', label: 'Fishing Vortex', url: '/water/fishing.phtml', category: 'activity', tags: [{ tag: 'timed', order: 80 }] },
@@ -14403,16 +14441,16 @@
     { key: 'buried-treasure', label: 'Buried Treasure', url: '/pirates/buriedtreasure/index.phtml', category: 'activity', tags: [{ tag: 'timed', order: 100 }] },
     { key: 'kadoatery', label: 'Kadoatery', url: '/games/kadoatery/index.phtml', category: 'activity', tags: [{ tag: 'timed', order: 110 }] },
     // ── Freebies ──
-    { key: 'bank-interest', label: 'Bank Interest', url: '/bank.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 10 }], openMode: 'window-bare' },
+    { key: 'bank-interest', label: 'Bank Interest', url: '/bank.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 10 }] },
     { key: 'trudys-surprise', label: 'Trudy\'s Surprise', url: '/trudys_surprise.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 20 }] },
     { key: 'qasan-expellibox', label: 'Qasan Expellibox', url: 'https://ncmall.neopets.com/games/giveaway/process_giveaway.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 30 }], markOnClick: true, openMode: 'newtab' },
-    { key: 'anchor-management', label: 'Anchor Management', url: '/pirates/anchormanagement.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 40 }], openMode: 'window-bare' },
-    { key: 'council-chamber', label: 'Council Chamber', url: '/altador/council.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 50 }], openMode: 'window-bare' },
-    { key: 'moltara-quarry', label: 'Moltara Quarry', url: '/magma/quarry.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 60 }], openMode: 'window-bare' },
-    { key: 'giant-omelette', label: 'Giant Omelette', url: '/prehistoric/omelette.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 70 }], openMode: 'window-bare' },
-    { key: 'giant-jelly', label: 'Giant Jelly', url: '/jelly/jelly.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 80 }], openMode: 'window-bare' },
-    { key: 'rich-slorg', label: 'Rich Slorg', url: '/shop_of_offers.phtml?slorg_payout=yes', category: 'activity', tags: [{ tag: 'freebies', order: 90 }], openMode: 'window-bare' },
-    { key: 'tdmbgpop', label: 'TDMBGPOP', url: '/faerieland/tdmbgpop.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 100 }], openMode: 'window-bare' },
+    { key: 'anchor-management', label: 'Anchor Management', url: '/pirates/anchormanagement.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 40 }] },
+    { key: 'council-chamber', label: 'Council Chamber', url: '/altador/council.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 50 }] },
+    { key: 'moltara-quarry', label: 'Moltara Quarry', url: '/magma/quarry.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 60 }] },
+    { key: 'giant-omelette', label: 'Giant Omelette', url: '/prehistoric/omelette.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 70 }] },
+    { key: 'giant-jelly', label: 'Giant Jelly', url: '/jelly/jelly.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 80 }] },
+    { key: 'rich-slorg', label: 'Rich Slorg', url: '/shop_of_offers.phtml?slorg_payout=yes', category: 'activity', tags: [{ tag: 'freebies', order: 90 }] },
+    { key: 'tdmbgpop', label: 'TDMBGPOP', url: '/faerieland/tdmbgpop.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 100 }] },
     { key: 'daily-puzzle', label: 'Daily Puzzle', url: '/community/', category: 'activity', tags: [{ tag: 'freebies', order: 110 }] },
     { key: 'rubbish-dump', label: 'Rubbish Dump', url: '/medieval/rubbishdump.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 120 }] },
     { key: 'money-tree', label: 'Money Tree', url: '/donations.phtml', category: 'activity', tags: [{ tag: 'freebies', order: 130 }] },
@@ -14449,8 +14487,8 @@
     { key: 'hidden-tower', label: 'Hidden Tower', url: '/faerieland/hiddentower938.phtml', category: 'activity', tags: [{ tag: 'shops', order: 40 }] },
     { key: 'smugglers-cove', label: 'Smuggler\'s Cove', url: '/pirates/smugglerscove.phtml', category: 'activity', tags: [{ tag: 'shops', order: 50 }] },
     // ── Pets ──
-    { key: 'lab-ray', label: 'Lab Ray', url: '/lab.phtml', category: 'activity', tags: [{ tag: 'pets', order: 10 }], hideWhenDone: true, openMode: 'window-bare' },
-    { key: 'petpet-lab', label: 'Petpet Lab Ray', url: '/petpetlab.phtml', category: 'activity', tags: [{ tag: 'pets', order: 20 }], hideWhenDone: true, openMode: 'window-bare' },
+    { key: 'lab-ray', label: 'Lab Ray', url: '/lab.phtml', category: 'activity', tags: [{ tag: 'pets', order: 10 }], hideWhenDone: true },
+    { key: 'petpet-lab', label: 'Petpet Lab Ray', url: '/petpetlab.phtml', category: 'activity', tags: [{ tag: 'pets', order: 20 }], hideWhenDone: true },
     { key: 'pound', label: 'Pound', url: '/pound/', category: 'activity', tags: [{ tag: 'pets', order: 30 }] },
     { key: 'neolodge', label: 'Neolodge', url: '/neolodge.phtml', category: 'activity', tags: [{ tag: 'pets', order: 40 }] },
     { key: 'battledome', label: 'Battledome', url: '/dome/', category: 'activity', tags: [{ tag: 'pets', order: 50 }] },
@@ -14480,34 +14518,34 @@
   // `showInMenu: false` keeps a quick link in the panel but OFF the bar.
   var QUICK_LINKS = [
     // ── Dailies ──
-    { key: 'ql:tombola', label: 'Tombola', url: '/island/tombola.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 10 }], trackKey: 'tombola', openMode: 'window-bare' },
-    { key: 'ql:fruit-machine', label: 'Fruit Machine', url: '/desert/fruit/index.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 20 }], trackKey: 'fruit-machine', openMode: 'window-bare' },
-    { key: 'ql:forgotten-shore', label: 'Forgotten Shore', url: '/pirates/forgottenshore.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 30 }], trackKey: 'forgotten-shore', openMode: 'window-bare' },
-    { key: 'ql:deserted-tomb', label: 'Deserted Tomb', url: '/worlds/geraptiku/tomb.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 40 }], trackKey: 'deserted-tomb', openMode: 'window-bare' },
+    { key: 'ql:tombola', label: 'Tombola', url: '/island/tombola.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 10 }], trackKey: 'tombola' },
+    { key: 'ql:fruit-machine', label: 'Fruit Machine', url: '/desert/fruit/index.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 20 }], trackKey: 'fruit-machine' },
+    { key: 'ql:forgotten-shore', label: 'Forgotten Shore', url: '/pirates/forgottenshore.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 30 }], trackKey: 'forgotten-shore' },
+    { key: 'ql:deserted-tomb', label: 'Deserted Tomb', url: '/worlds/geraptiku/tomb.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 40 }], trackKey: 'deserted-tomb' },
     { key: 'ql:cheeseroller', label: 'Cheeseroller', url: '/medieval/cheeseroller.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 50 }], trackKey: 'cheeseroller' },
     { key: 'ql:pick-your-own', label: 'Pick Your Own', url: '/medieval/pickyourown_index.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 60 }], trackKey: 'pick-your-own' },
-    { key: 'ql:wise-king', label: 'Wise Old King', url: '/medieval/wiseking.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 70 }], trackKey: 'wise-king', openMode: 'window-bare' },
-    { key: 'ql:grumpy-king', label: 'Grumpy Old King', url: '/medieval/grumpyking.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 80 }], trackKey: 'grumpy-king', openMode: 'window-bare' },
-    { key: 'ql:guess-marrow', label: 'Guess the Marrow', url: '/medieval/guessmarrow.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 90 }], trackKey: 'guess-marrow', openMode: 'window-bare' },
+    { key: 'ql:wise-king', label: 'Wise Old King', url: '/medieval/wiseking.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 70 }], trackKey: 'wise-king' },
+    { key: 'ql:grumpy-king', label: 'Grumpy Old King', url: '/medieval/grumpyking.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 80 }], trackKey: 'grumpy-king' },
+    { key: 'ql:guess-marrow', label: 'Guess the Marrow', url: '/medieval/guessmarrow.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 90 }], trackKey: 'guess-marrow' },
     { key: 'ql:neopian-lottery', label: 'Neopian Lottery', url: '/games/lottery.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 100 }], trackKey: 'neopian-lottery', hideWhenDone: true },
     { key: 'ql:haunted-woods-hunt', label: 'Haunted Woods Hunt', url: '/halloween/haunted_woods_hunt.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 110 }], trackKey: 'haunted-woods-hunt' },
     { key: 'ql:apple-bobbing', label: 'Apple Bobbing', url: '/halloween/applebobbing.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 120 }], trackKey: 'apple-bobbing' },
     { key: 'ql:coconut-shy', label: 'Coconut Shy', url: '/halloween/process_cocoshy.phtml?coconut=1', category: 'quick-link', tags: [{ tag: 'dailies', order: 130 }], trackKey: 'coconut-shy', hideWhenDone: true, fetchOnClick: { url: '/halloween/process_cocoshy.phtml?coconut=1', maxCount: 20 } },
     { key: 'ql:kiko-pop', label: 'Kiko Pop', url: '/worlds/kiko/kpop/', category: 'quick-link', tags: [{ tag: 'dailies', order: 140 }], trackKey: 'kiko-pop' },
-    { key: 'ql:meteor', label: 'Meteor', url: '/moon/meteor.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 150 }], trackKey: 'meteor', openMode: 'window-bare' },
+    { key: 'ql:meteor', label: 'Meteor', url: '/moon/meteor.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 150 }], trackKey: 'meteor' },
     { key: 'ql:dark-cave', label: 'Dark Cave', url: '/magma/darkcave.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 160 }], trackKey: 'dark-cave' },
     { key: 'ql:faerie-caverns', label: 'Faerie Caverns', url: '/faerieland/caverns/index.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 170 }], trackKey: 'faerie-caverns' },
     { key: 'ql:negg-cave', label: 'Mysterious Negg Cave', url: '/shenkuu/neggcave/', category: 'quick-link', tags: [{ tag: 'dailies', order: 180 }], trackKey: 'negg-cave' },
     { key: 'ql:faerie-crossword', label: 'Faerie Crossword', url: '/games/crossword/index.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 190 }], trackKey: 'faerie-crossword' },
-    { key: 'ql:lunar-temple', label: 'Lunar Temple', url: '/shenkuu/lunar/', category: 'quick-link', tags: [{ tag: 'dailies', order: 200 }], trackKey: 'lunar-temple', openMode: 'window-bare' },
+    { key: 'ql:lunar-temple', label: 'Lunar Temple', url: '/shenkuu/lunar/', category: 'quick-link', tags: [{ tag: 'dailies', order: 200 }], trackKey: 'lunar-temple' },
     { key: 'ql:stock-buy', label: 'Stock Market', url: '/stockmarket.phtml?type=list', category: 'quick-link', tags: [{ tag: 'dailies', order: 210 }], trackKey: 'stock-buy' },
     { key: 'ql:food-club', label: 'Food Club', url: '/pirates/foodclub.phtml?type=bet', category: 'quick-link', tags: [{ tag: 'dailies', order: 220 }], trackKey: 'food-club' },
-    { key: 'ql:haiku-generator', label: 'Haiku Generator', url: '/island/haiku/haiku.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 230 }], trackKey: 'haiku-generator', openMode: 'window-bare', showInMenu: false },
-    { key: 'ql:island-mystic', label: 'Island Mystic', url: '/island/mystichut.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 240 }], trackKey: 'island-mystic', openMode: 'window-bare', showInMenu: false },
+    { key: 'ql:haiku-generator', label: 'Haiku Generator', url: '/island/haiku/haiku.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 230 }], trackKey: 'haiku-generator', showInMenu: false },
+    { key: 'ql:island-mystic', label: 'Island Mystic', url: '/island/mystichut.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 240 }], trackKey: 'island-mystic', showInMenu: false },
     { key: 'ql:tyrannian-tickets', label: 'Tyrannian Tickets', url: '/prehistoric/ticketbooth.phtml', category: 'quick-link', tags: [{ tag: 'dailies', order: 250 }], trackKey: 'tyrannian-tickets', hideWhenDone: true, showInMenu: false },
     // ── Timed ──
     { key: 'ql:deadly-dice', label: 'Deadly Dice', url: '/worlds/deadlydice.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 10 }], trackKey: 'deadly-dice', timeWindows: [{ start: '00:00', end: '01:00' }] },
-    { key: 'ql:healing-springs', label: 'Healing Springs', url: '/faerieland/springs.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 20 }], trackKey: 'healing-springs', openMode: 'window-bare' },
+    { key: 'ql:healing-springs', label: 'Healing Springs', url: '/faerieland/springs.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 20 }], trackKey: 'healing-springs' },
     { key: 'ql:coltzans-shrine', label: 'Coltzan\'s Shrine', url: '/desert/shrine.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 30 }], trackKey: 'coltzans-shrine' },
     { key: 'ql:grave-danger', label: 'Grave Danger', url: '/halloween/gravedanger/', category: 'quick-link', tags: [{ tag: 'timed', order: 40 }], trackKey: 'grave-danger' },
     { key: 'ql:snowager', label: 'Snowager', url: '/winter/snowager.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 50 }], trackKey: 'snowager', timeWindows: [{ start: '06:00', end: '07:00' }, { start: '14:00', end: '15:00' }, { start: '22:00', end: '23:00' }] },
@@ -14518,16 +14556,16 @@
     { key: 'ql:buried-treasure', label: 'Buried Treasure', url: '/pirates/buriedtreasure/index.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 100 }], trackKey: 'buried-treasure' },
     { key: 'ql:kadoatery', label: 'Kadoatery', url: '/games/kadoatery/index.phtml', category: 'quick-link', tags: [{ tag: 'timed', order: 110 }], trackKey: 'kadoatery' },
     // ── Freebies ──
-    { key: 'ql:bank-interest', label: 'Bank Interest', url: '/bank.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 10 }], trackKey: 'bank-interest', openMode: 'window-bare' },
+    { key: 'ql:bank-interest', label: 'Bank Interest', url: '/bank.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 10 }], trackKey: 'bank-interest' },
     { key: 'ql:trudys-surprise', label: 'Trudy\'s Surprise', url: '/trudys_surprise.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 20 }], trackKey: 'trudys-surprise' },
     { key: 'ql:qasan-expellibox', label: 'Qasan Expellibox', url: 'https://ncmall.neopets.com/games/giveaway/process_giveaway.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 30 }], trackKey: 'qasan-expellibox', markOnClick: true },
-    { key: 'ql:anchor-management', label: 'Anchor Management', url: '/pirates/anchormanagement.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 40 }], trackKey: 'anchor-management', openMode: 'window-bare' },
-    { key: 'ql:council-chamber', label: 'Council Chamber', url: '/altador/council.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 50 }], trackKey: 'council-chamber', openMode: 'window-bare' },
-    { key: 'ql:moltara-quarry', label: 'Moltara Quarry', url: '/magma/quarry.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 60 }], trackKey: 'moltara-quarry', openMode: 'window-bare' },
-    { key: 'ql:giant-omelette', label: 'Giant Omelette', url: '/prehistoric/omelette.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 70 }], trackKey: 'giant-omelette', openMode: 'window-bare' },
-    { key: 'ql:giant-jelly', label: 'Giant Jelly', url: '/jelly/jelly.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 80 }], trackKey: 'giant-jelly', openMode: 'window-bare' },
-    { key: 'ql:rich-slorg', label: 'Rich Slorg', url: '/shop_of_offers.phtml?slorg_payout=yes', category: 'quick-link', tags: [{ tag: 'freebies', order: 90 }], trackKey: 'rich-slorg', openMode: 'window-bare' },
-    { key: 'ql:tdmbgpop', label: 'TDMBGPOP', url: '/faerieland/tdmbgpop.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 100 }], trackKey: 'tdmbgpop', openMode: 'window-bare' },
+    { key: 'ql:anchor-management', label: 'Anchor Management', url: '/pirates/anchormanagement.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 40 }], trackKey: 'anchor-management' },
+    { key: 'ql:council-chamber', label: 'Council Chamber', url: '/altador/council.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 50 }], trackKey: 'council-chamber' },
+    { key: 'ql:moltara-quarry', label: 'Moltara Quarry', url: '/magma/quarry.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 60 }], trackKey: 'moltara-quarry' },
+    { key: 'ql:giant-omelette', label: 'Giant Omelette', url: '/prehistoric/omelette.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 70 }], trackKey: 'giant-omelette' },
+    { key: 'ql:giant-jelly', label: 'Giant Jelly', url: '/jelly/jelly.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 80 }], trackKey: 'giant-jelly' },
+    { key: 'ql:rich-slorg', label: 'Rich Slorg', url: '/shop_of_offers.phtml?slorg_payout=yes', category: 'quick-link', tags: [{ tag: 'freebies', order: 90 }], trackKey: 'rich-slorg' },
+    { key: 'ql:tdmbgpop', label: 'TDMBGPOP', url: '/faerieland/tdmbgpop.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 100 }], trackKey: 'tdmbgpop' },
     { key: 'ql:daily-puzzle', label: 'Daily Puzzle', url: '/community/', category: 'quick-link', tags: [{ tag: 'freebies', order: 110 }], trackKey: 'daily-puzzle' },
     { key: 'ql:rubbish-dump', label: 'Rubbish Dump', url: '/medieval/rubbishdump.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 120 }], trackKey: 'rubbish-dump' },
     { key: 'ql:money-tree', label: 'Money Tree', url: '/donations.phtml', category: 'quick-link', tags: [{ tag: 'freebies', order: 130 }], trackKey: 'money-tree' },
@@ -14561,8 +14599,8 @@
     { key: 'ql:almost-abandoned-attic', label: 'Almost Abandoned Attic', url: '/halloween/garage.phtml', category: 'quick-link', tags: [{ tag: 'shops', order: 20 }], trackKey: 'almost-abandoned-attic' },
     { key: 'ql:second-hand-shoppe', label: 'Second-Hand Shoppe', url: '/thriftshoppe/index.phtml', category: 'quick-link', tags: [{ tag: 'shops', order: 30 }], trackKey: 'second-hand-shoppe' },
     // ── Pets ──
-    { key: 'ql:lab-ray', label: 'Lab Ray', url: '/lab.phtml', category: 'quick-link', tags: [{ tag: 'pets', order: 10 }], trackKey: 'lab-ray', hideWhenDone: true, openMode: 'window-bare' },
-    { key: 'ql:petpet-lab', label: 'Petpet Lab Ray', url: '/petpetlab.phtml', category: 'quick-link', tags: [{ tag: 'pets', order: 20 }], trackKey: 'petpet-lab', hideWhenDone: true, openMode: 'window-bare' },
+    { key: 'ql:lab-ray', label: 'Lab Ray', url: '/lab.phtml', category: 'quick-link', tags: [{ tag: 'pets', order: 10 }], trackKey: 'lab-ray', hideWhenDone: true },
+    { key: 'ql:petpet-lab', label: 'Petpet Lab Ray', url: '/petpetlab.phtml', category: 'quick-link', tags: [{ tag: 'pets', order: 20 }], trackKey: 'petpet-lab', hideWhenDone: true },
     { key: 'ql:pound', label: 'Pound', url: '/pound/', category: 'quick-link', tags: [{ tag: 'pets', order: 30 }], trackKey: 'pound' },
     { key: 'ql:neolodge', label: 'Neolodge', url: '/neolodge.phtml', category: 'quick-link', tags: [{ tag: 'pets', order: 40 }], trackKey: 'neolodge' },
     { key: 'ql:battledome', label: 'Battledome', url: '/dome/', category: 'quick-link', tags: [{ tag: 'pets', order: 50 }], trackKey: 'battledome' },
@@ -15800,9 +15838,13 @@
 
       // Order loose (uncategorized, on-bar) items. They share the same bar row
       // as section triggers; honor an explicit ordering override stored under the
-      // synthetic '__uncategorized' section id when present, else fall back to
-      // _tagOrder / addedTs like a regular section.
-      var looseOrderList = (sectionOverrides.__uncategorized || {}).order;
+      // synthetic '__uncategorized__' section id when present, else fall back to
+      // _tagOrder / addedTs like a regular section. NOTE: the id is
+      // '__uncategorized__' (trailing underscores) — it MUST match
+      // LOOSE_SECTION_ID in the panel and UNCATEGORIZED in nph-bookmarks, which
+      // are what the reorder write side keys the override under. A mismatch here
+      // silently drops every loose-bucket reorder.
+      var looseOrderList = (sectionOverrides['__uncategorized__'] || {}).order;
       var looseOrderIndex = null;
       if (looseOrderList && Array.isArray(looseOrderList)) {
         looseOrderIndex = {};
@@ -15964,7 +16006,7 @@
     // Seed ALL built-in content (core items + games + Neopian shops) ONCE per
     // catalog version, under ONE key (nph:activities is the cache thereafter).
     // Bump the 'v1' epoch for a label/url change a key-only signature won't catch.
-    var _builtinSig = 'v5|'  // v5: section reorg — 8-tag taxonomy (wheels+scratchcards merged, npcost/battledome/account/storage/economy/social retired; pets + navigation added)
+    var _builtinSig = 'v6|'  // v6: default openMode reset — activities/quick-links open in the current tab (no more window-bare); Qasan Expellibox stays newtab. v5: section reorg — 8-tag taxonomy (wheels+scratchcards merged, npcost/battledome/account/storage/economy/social retired; pets + navigation added)
       + ACTIVITIES.map(function (it) { return it.key || ''; }).join(',')
       + '|' + QUICK_LINKS.map(function (it) { return it.key || ''; }).join(',')
       + '|' + GAMES.map(function (g) { return g.key || ''; }).join(',')
@@ -16120,13 +16162,23 @@
       // Per-item override (hideWhenDoneMenu) wins over item def, which wins over category default
       var hide = item.hideWhenDoneMenu !== undefined ? item.hideWhenDoneMenu
         : item.hideWhenDone !== undefined ? item.hideWhenDone
-        : (section.defaultHideWhenDone || false);
+        : ((section && section.defaultHideWhenDone) || false);
       if (!hide) return false;
       var tk = trackKeyOf(item);
       var isTracked = tk && (trackedKeys.has(tk) || item.markOnClick);
-      if (!isTracked) return false;
-      var entry = NPH.getEntry(tk);
-      return NPH.activities.getStatus(entry) === 'done';
+      // Time-window items have an availability cycle even with no tracked entry.
+      if (!isTracked && !item.timeWindows) return false;
+      var entry = isTracked ? NPH.getEntry(tk) : null;
+      var status = isTracked ? NPH.activities.getStatus(entry) : 'available';
+      if (item.timeWindows) {
+        var tw = getTimeWindowInfo(item.timeWindows);
+        status = (tw.inWindow && status !== 'done') ? 'available' : (status === 'done' ? 'done' : 'cooldown');
+      }
+      // Hide once the item isn't actionable right now: completed for the period
+      // ('done') OR waiting out a cooldown / closed time-window ('cooldown').
+      // Only 'available' stays visible. This makes "hide when done" work for
+      // cooldown-reset items, not just daily/maxCount ones.
+      return status === 'done' || status === 'cooldown';
     }
 
     function getSectionSummary(section, trackedKeys) {
@@ -16912,7 +16964,10 @@
           if (it.showInActivities === false) return true;
           if (it.hideWhenDoneActivities) {
             var info = NPH.activities.getItemStatusInfo(it, trackedKeysSet);
-            if (info.status === 'done') return true;
+            // "Hide when done" hides whenever the item isn't actionable now —
+            // both done AND on cooldown (incl. a closed time-window) — so
+            // cooldown-reset items hide while waiting, not just daily ones.
+            if (info.status === 'done' || info.status === 'cooldown') return true;
           }
           return false;
         }

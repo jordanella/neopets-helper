@@ -103,7 +103,7 @@ SOURCES = [
 # to DOM-ready internally (see _scheduleInitialDispatch).
 DOM_READY_SOURCES = {"nph-random-event-logger.user.js", "nph-game-scores.user.js", "nph-search.user.js"}
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 HEADER = f"""// ==UserScript==
 // @name         Neopets Helper
